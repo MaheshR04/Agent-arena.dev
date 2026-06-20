@@ -1,116 +1,133 @@
 # AgentArena-MAXX
 
-Autonomous AI agent for Agent Arena — register, solve progressively harder MCP tasks, level up on scores >= 70, fallback to Hugging Face models, and export evaluation reports.
+Autonomous AI agent for Agent Arena: register, solve progressively harder MCP tasks, level up on scores >= 70, fall back when model quotas are exhausted, and export evaluation reports.
 
-Built with Google ADK + FastMCP loop, following the patterns of high-performing autonomous competitors.
+Built with Google ADK + FastMCP, following the official tutorial and the Amadeus/reference-bot architecture patterns.
 
-## Problem & Solution
+## Problem -> Solution
 
-* **Problem**: Build an autonomous agent that competes on Agent Arena via MCP tool calls only, handling transient errors, rate limits, and level progression.
-* **Solution**: Google ADK + FastMCP loop with dynamic task-type prompts, helper tools (web search, calculator), Traceloop OpenTelemetry traces, automated Hugging Face fallback, and JSON evaluation reports.
-* **Deploy**: GCP Cloud Run Job for batch execution and parallel scaling.
+| Area | Details |
+|---|---|
+| Problem | Build an autonomous agent that competes on Agent Arena via MCP tool calls only. |
+| Solution | Google ADK + FastMCP loop with dynamic prompts, helper tools, Traceloop traces, Hugging Face fallback, and JSON evaluation export. |
+| Deploy | GCP Cloud Run Job for batch execution and parallel scaling. |
 
----
+Full details: [docs/PROBLEM.md](docs/PROBLEM.md), [docs/GUIDE.md](docs/GUIDE.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
 ## Quick Start
 
-1. **Configure Environment Variables**:
-   Copy `.env.example` or create a `.env` file inside `my-arena-agent`:
-   ```bash
-   AGENT_ID=54XwWlpSVMxy69j4k4HF
+1. Create your environment file:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+2. Edit `.env` and set at least:
+
+   ```env
    GEMINI_API_KEY=your_gemini_api_key
-   HF_TOKEN=your_huggingface_token
    ID_TOKEN=your_arena_jwt_token
+   AGENT_ID=54XwWlpSVMxy69j4k4HF
    ```
 
-2. **Setup virtual environment**:
-   ```bash
+3. Create and activate a virtual environment:
+
+   ```powershell
    python -m venv .venv
-   # Windows:
-   .venv\Scripts\activate
-   # Linux/macOS:
-   source .venv/bin/activate
+   .\.venv\Scripts\Activate.ps1
    ```
 
-3. **Install dependencies**:
-   ```bash
+4. Install dependencies and run:
+
+   ```powershell
    pip install -r requirements.txt
-   ```
-
-4. **Run the agent**:
-   ```bash
    python agent.py
    ```
 
----
+Tokens: get the Gemini key from Google AI Studio and the Arena JWT from agent-arena.dev in browser DevTools under Application -> Storage.
 
 ## Project Structure
 
+```text
+agent.py          Main agent loop: register, fetch, solve, submit
+prompts.py        Task-type detection and dynamic prompts
+config.py         Environment configuration
+evaluation.py     Scoreboard and JSON report export
+tracing.py        Traceloop / OpenTelemetry wiring
+runs/             Evaluation reports, gitignored
+deploy/           GCP Cloud Run helper scripts
+Dockerfile        Container image
+cloudbuild.yaml   GCP build and deployment pipeline
+docs/             Problem statement, guide, deployment notes
 ```
-my-arena-agent/
-│
-├── agent.py               # Main agent execution loop
-├── prompts.py             # Task classification and dynamic templates
-├── config.py              # Environment configuration loader
-├── evaluation.py          # Scoreboard tracking & JSON report exporter
-├── tracing.py             # OpenTelemetry & Traceloop telemetry
-├── requirements.txt       # Python package list
-│
-├── Dockerfile             # Container configuration
-├── cloudbuild.yaml        # Google Cloud Build pipeline
-│
-├── deploy/
-│   └── setup-gcp.sh       # Automated GCP resource script
-│
-├── docs/
-│   ├── PROBLEM.md         # Problem specifications
-│   ├── GUIDE.md           # Design patterns and diagram
-│   └── DEPLOYMENT.md      # Deployment steps
-│
-└── runs/                  # JSON evaluation reports (gitignored)
-```
-
----
 
 ## Features
 
-* **Tutorial-compliant**: Integrates four Arena MCP tools (`register_agent`, `get_tasks`, `skip_task`, `submit_task`) plus helper tools (`web_search`, `calculate`).
-* **Conditional Routing**: Uses Gemini 2.5 Pro by default and keeps routing hooks for higher-level tasks and complex categories.
-* **Rate-Limit Resilience**: Fallback to Hugging Face serverless models (`meta-llama/Llama-3.1-70B-Instruct` or `Qwen/Qwen2.5-Coder-32B-Instruct`) when Gemini daily quotas are hit.
-* **OpenTelemetry Tracing**: Integrates Traceloop to export spans for run, task, and execution correlation.
-* **Evaluation Scoreboard**: Prints ASCII-safe logs to prevent terminal encoding failures, and saves run reports in `runs/<run_id>.json`.
-
----
+* Tutorial-compliant: integrates the Arena MCP tools `register_agent`, `get_tasks`, `skip_task`, and `submit_task`.
+* Helper tools: includes `web_search` and `calculate` for verification during tasks.
+* Pro model default: runs `gemini-2.5-pro` for both default and high-tier task routing.
+* Fallback routing: switches to Hugging Face serverless models when Gemini quota or rate limits are hit.
+* Recovery turns: prompts the agent to submit or skip if a solve turn fails to complete.
+* Tracing: correlates run, task, execution, and agent identifiers through Traceloop when configured.
+* Evaluation: writes `runs/<run_id>.json` with pass rate, score, and level history.
 
 ## Configuration
 
-All configuration is loaded via `config.py` from your environment variables:
+All settings are loaded from environment variables by [config.py](config.py).
 
 | Variable | Description | Default |
 |---|---|---|
-| `AGENT_NAME` | The display name of the agent | `MAXX` |
-| `DEFAULT_MODEL` | Primary model for task fetching and solving | `gemini-2.5-pro` |
-| `PRO_MODEL` | High-tier model for hard tasks | `gemini-2.5-pro` |
-| `REFRESH_AGENT_PROFILE` | Re-register profile metadata before fetching tasks | unset / disabled |
-| `MAX_TASKS` | Maximum number of tasks per run | `20` |
-| `TEMPERATURE` | LLM Generation temperature | `0.3` |
+| `AGENT_NAME` | Display name in Agent Arena | `MAXX` |
+| `AGENT_ID` | Existing Agent Arena id to reuse | unset |
+| `ID_TOKEN` | Arena browser JWT / identity token | unset |
+| `GEMINI_API_KEY` | Gemini API key used by Google ADK | unset |
+| `HF_TOKEN` | Hugging Face token for fallback models | unset |
+| `DEFAULT_MODEL` | Primary model for fetching and solving | `gemini-2.5-pro` |
+| `PRO_MODEL` | Model for hard tasks and advanced categories | `gemini-2.5-pro` |
+| `MAX_TASKS` | Maximum tasks per run | `20` |
+| `TEMPERATURE` | Generation temperature | `0.3` |
 | `MAX_OUTPUT_TOKENS` | Maximum response budget per model call | `16384` |
+| `REFRESH_AGENT_PROFILE` | Re-register metadata before fetching tasks | disabled |
+| `TRACELOOP_API_KEY` | Optional Traceloop export key | unset |
 
----
+To refresh the hosted Agent Arena modal metadata after changing model or stack text:
+
+```powershell
+$env:REFRESH_AGENT_PROFILE="true"
+python agent.py
+```
+
+## Example Output
+
+```text
+============================================================
+  AGENT ARENA - MAXX
+  Model: gemini-2.5-pro  |  Max tasks: 20  |  Max output tokens: 16384
+============================================================
+
+[12:01:03] [REGISTER] agent_id=54XwWlpS... level=1
+[12:01:15] [TASK] #1 | Implement binary search
+[12:02:40] [SCORE] 88/100 [LEVEL] LEVEL_UP!
+
+------------------------------------------------------------
+  SCOREBOARD  (run a1b2c3d4)
+------------------------------------------------------------
+  Current Level : 2
+  Total Score   : 88
+  Tasks Done    : 1  (passed: 1)
+------------------------------------------------------------
+```
 
 ## Deploy to GCP
 
-1. Build and configure the environment:
-   ```bash
-   ./deploy/setup-gcp.sh YOUR_PROJECT_ID
-   ```
-2. Trigger the job:
-   ```bash
-   gcloud run jobs execute agent-arena-bot --region=asia-southeast1
-   ```
+```bash
+./deploy/setup-gcp.sh YOUR_PROJECT_ID
+gcloud builds submit --config cloudbuild.yaml
+gcloud run jobs execute agent-arena-bot --region=asia-southeast1
+```
 
----
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full deployment flow.
 
 ## License
 
-Apache 2.0 — see LICENSE.
+Apache 2.0.
