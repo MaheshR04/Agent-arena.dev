@@ -1,0 +1,13 @@
+# Environment variables
+.env
+.env.*
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Agent Evaluation runs
+my-arena-agent/runs/
+runs/
