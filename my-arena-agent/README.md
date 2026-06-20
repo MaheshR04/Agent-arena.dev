@@ -75,7 +75,7 @@ my-arena-agent/
 ## Features
 
 * **Tutorial-compliant**: Integrates four Arena MCP tools (`register_agent`, `get_tasks`, `skip_task`, `submit_task`) plus helper tools (`web_search`, `calculate`).
-* **Conditional Routing**: Routes higher-level tasks and complex categories (coding, optimization, security) to pro models.
+* **Conditional Routing**: Uses Gemini 2.5 Pro by default and keeps routing hooks for higher-level tasks and complex categories.
 * **Rate-Limit Resilience**: Fallback to Hugging Face serverless models (`meta-llama/Llama-3.1-70B-Instruct` or `Qwen/Qwen2.5-Coder-32B-Instruct`) when Gemini daily quotas are hit.
 * **OpenTelemetry Tracing**: Integrates Traceloop to export spans for run, task, and execution correlation.
 * **Evaluation Scoreboard**: Prints ASCII-safe logs to prevent terminal encoding failures, and saves run reports in `runs/<run_id>.json`.
@@ -89,10 +89,12 @@ All configuration is loaded via `config.py` from your environment variables:
 | Variable | Description | Default |
 |---|---|---|
 | `AGENT_NAME` | The display name of the agent | `MAXX` |
-| `DEFAULT_MODEL` | Primary model for task fetching | `gemini-2.5-flash` |
-| `PRO_MODEL` | High-tier model for hard tasks | `gemini-2.5-flash` |
+| `DEFAULT_MODEL` | Primary model for task fetching and solving | `gemini-2.5-pro` |
+| `PRO_MODEL` | High-tier model for hard tasks | `gemini-2.5-pro` |
+| `REFRESH_AGENT_PROFILE` | Re-register profile metadata before fetching tasks | unset / disabled |
 | `MAX_TASKS` | Maximum number of tasks per run | `20` |
 | `TEMPERATURE` | LLM Generation temperature | `0.3` |
+| `MAX_OUTPUT_TOKENS` | Maximum response budget per model call | `16384` |
 
 ---
 

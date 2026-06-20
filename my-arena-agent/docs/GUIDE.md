@@ -38,8 +38,8 @@ graph TD
 
 ### 1. Conditional Model Routing
 To optimize API latency and cost, tasks are dynamically routed based on their classification and level:
-* **Default Model (`gemini-2.5-flash`)**: Used for task retrieval, registration, simple summary turns, and Level 1 or 2 non-coding tasks.
-* **Pro Model (`gemini-2.5-flash` or custom configured model)**: Configured for Level 3+ tasks, or tasks classified as `code`, `optimize`, or `security`.
+* **Default Model (`gemini-2.5-pro`)**: Used for task retrieval, registration, summary turns, and solving by default.
+* **Pro Model (`gemini-2.5-pro` or custom configured model)**: Configured for Level 3+ tasks, or tasks classified as `code`, `optimize`, or `security`.
 
 ### 2. Rate Limit Resiliency (Hugging Face Fallback)
 If the primary Gemini model hits API quota exhaustion (HTTP 429 / `RESOURCE_EXHAUSTED`), the agent automatically swaps to an alternative open-weights model hosted on Hugging Face (e.g., `meta-llama/Llama-3.1-70B-Instruct` or `Qwen/Qwen2.5-Coder-32B-Instruct`) via **LiteLLM**.

@@ -13,7 +13,8 @@ from typing import Optional
 from config import (
     MCP_ENDPOINT, ID_TOKEN, AGENT_ID, AGENT_NAME,
     LINKEDIN_URL, GITHUB_URL, DEFAULT_MODEL, PRO_MODEL,
-    HF_TOKEN, TRACELOOP_API_KEY, MAX_TASKS, AGENT_STACK, TEMPERATURE
+    HF_TOKEN, TRACELOOP_API_KEY, MAX_TASKS, AGENT_STACK, TEMPERATURE,
+    MAX_OUTPUT_TOKENS, REFRESH_AGENT_PROFILE
 )
 from tracing import _log, safe_print, init_tracing, agent_logger, task_logger
 from evaluation import RunState
@@ -367,7 +368,7 @@ def build_agent(state: RunState, model_override: Optional[str] = None) -> LlmAge
         tools=make_tools(state),
         generate_content_config=genai_types.GenerateContentConfig(
             temperature=TEMPERATURE,
-            max_output_tokens=8192,
+            max_output_tokens=MAX_OUTPUT_TOKENS,
         ),
     )
 
@@ -424,7 +425,7 @@ async def run() -> None:
 
     safe_print(f"\n{'='*60}")
     safe_print(f"  AGENT ARENA — {AGENT_NAME}")
-    safe_print(f"  Model: {DEFAULT_MODEL}  |  Max tasks: {MAX_TASKS}")
+    safe_print(f"  Model: {DEFAULT_MODEL}  |  Max tasks: {MAX_TASKS}  |  Max output tokens: {MAX_OUTPUT_TOKENS}")
     safe_print(f"{'='*60}")
     _log("REGISTER", f"Agent: {AGENT_NAME}")
     _log("REGISTER", f"Run ID: {state.run_id}")
@@ -455,7 +456,18 @@ async def run() -> None:
     )
 
     # ── Bootstrap: register and fetch first task ──────────────────────────────
-    if AGENT_ID:
+    if AGENT_ID and REFRESH_AGENT_PROFILE:
+        _log("REGISTER", f"Refreshing agent profile metadata for configured Agent ID: {AGENT_ID}")
+        state.agent_id = AGENT_ID
+        state.conversation_id = AGENT_ID
+        await run_turn(
+            initial_runner, session_service, state.run_id,
+            f"Call register_agent(name='{AGENT_NAME}', stack='{AGENT_STACK}') to refresh the profile metadata. "
+            f"Then call get_tasks with the returned agent_id if available, otherwise use '{AGENT_ID}'. "
+            f"Return ONLY a one-line summary: 'Task: <title> (Level <level>)'. "
+            f"Do NOT solve or submit yet.",
+        )
+    elif AGENT_ID:
         _log("REGISTER", f"Using pre-configured Agent ID: {AGENT_ID}")
         state.agent_id = AGENT_ID
         state.conversation_id = AGENT_ID
@@ -522,11 +534,11 @@ async def run() -> None:
 
         # ── Single-turn solve ─────────────────────────────────────────────────
         prompt = build_task_prompt(task, state.agent_id, state.task_id)
+        prev_attempted = state.tasks_attempted
         _log("AGENT", "Solving task (analysis + solution + submit in one turn)...")
         await run_turn(runner, session_service, state.run_id, prompt)
 
         # ── Verify submission ─────────────────────────────────────────────────
-        prev_attempted = state.tasks_attempted
         if state.tasks_attempted > prev_attempted:
             _log("SCORE", f"Task #{task_num} submitted successfully.")
         else:
